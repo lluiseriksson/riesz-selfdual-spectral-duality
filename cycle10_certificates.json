@@ -410,5 +410,55 @@
         "min_GF_certified": "2.3455007e-13"
       }
     }
+  },
+  "C07_2D_Structural_Rigidity": {
+    "a_A2": [
+      "1.07456993182",
+      "1.07456993182"
+    ],
+    "k_A2": [
+      "6.75172200717",
+      "6.75172200717"
+    ],
+    "delta_K10_upper": "1.173440036e-6",
+    "near_origin_w_lower": "1.2690781",
+    "bands": {
+      "core_le_0.50_aA2": {
+        "min_w_certified": "0.31525209",
+        "max_expected_pairs_and_bragg_weight": "7.4444552e-6"
+      },
+      "core_le_0.75_aA2": {
+        "min_w_certified": "0.030861238",
+        "max_expected_pairs_and_bragg_weight": "7.6046207e-5"
+      },
+      "core_le_0.80_aA2": {
+        "min_w_certified": "0.015818177",
+        "max_expected_pairs_and_bragg_weight": "0.00014836602"
+      },
+      "core_le_0.90_aA2": {
+        "min_w_certified": "0.0022832332",
+        "max_expected_pairs_and_bragg_weight": "0.0010278758"
+      },
+      "core_le_0.95_aA2": {
+        "min_w_certified": "0.0003507636",
+        "max_expected_pairs_and_bragg_weight": "0.0066907743"
+      },
+      "intershell_1.15_to_1.55_aA2": {
+        "min_w_certified": "0.00018945307",
+        "max_expected_pairs_and_bragg_weight": "0.012387659"
+      }
+    },
+    "certified": true
+  },
+  "C08_3D_Continuous_NoGo_Band": {
+    "s_interval": [
+      "1/2",
+      "5/2"
+    ],
+    "adaptive_steps": 1224,
+    "uniform_N8_error": "4.71484e-15",
+    "uniform_gap_on_half_to_five_halves": "5.0139995e-5",
+    "uniform_gap_on_one_to_five_halves": "0.00020006529",
+    "certified": true
   }
 }

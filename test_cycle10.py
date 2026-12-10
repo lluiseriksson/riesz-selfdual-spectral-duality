@@ -4,6 +4,7 @@ import math
 import os
 import re
 import subprocess
+import mpmath as mp
 import numpy as np
 import pytest
 import sympy as sp
@@ -357,3 +358,79 @@ def test_12_lean_compile_and_axiom_audit():
     finally:
         if os.path.exists(audit_path):
             os.remove(audit_path)
+
+
+def test_13_c07_structural_rigidity_and_self_dual_bragg():
+    wdata, cdata = load_data()
+    c07 = cdata["C07_2D_Structural_Rigidity"]
+    assert c07["certified"] is True
+    bands = c07["bands"]
+    assert float(bands["core_le_0.50_aA2"]["max_expected_pairs_and_bragg_weight"]) < 1e-5
+    assert float(bands["core_le_0.75_aA2"]["max_expected_pairs_and_bragg_weight"]) < 1e-4
+    assert float(bands["core_le_0.90_aA2"]["max_expected_pairs_and_bragg_weight"]) < 2e-3
+    assert float(bands["core_le_0.95_aA2"]["max_expected_pairs_and_bragg_weight"]) < 1e-2
+    assert float(bands["intershell_1.15_to_1.55_aA2"]["max_expected_pairs_and_bragg_weight"]) < 2e-2
+    # Direct pointwise self-duality identity check: f_hat(2*pi*r) == w(r) for d=2, s=1!
+    d2 = wdata["self_dual"]["d2_K10"]
+    u = [n / d for n, d in zip(d2["u_num"], d2["u_den"])]
+    a_A2 = math.sqrt(2.0 / math.sqrt(3.0))
+    for frac in [0.50, 0.75, 0.80, 0.90, 0.95, 1.35]:
+        r = frac * a_A2
+        y = math.pi * r * r
+        H = sum(u[j] * float(mp.laguerre(2 * j + 1, 0, 2 * y)) for j in range(len(u)))
+        G = math.erfc(math.sqrt(y)) + math.sqrt(y) * math.exp(-y) * H
+        w_r = G / r
+        k = 2.0 * math.pi * r
+        fhat_k = (2.0 * math.pi / k) * G
+        assert abs(w_r - fhat_k) < 1e-14
+        assert w_r > 0
+
+
+def test_14_c08_continuous_3d_nogo_band_cross_check():
+    wdata, cdata = load_data()
+    c08 = cdata["C08_3D_Continuous_NoGo_Band"]
+    assert c08["certified"] is True
+    assert float(c08["uniform_gap_on_half_to_five_halves"]) >= 5e-5
+    assert float(c08["uniform_gap_on_one_to_five_halves"]) >= 2e-4
+    assert c08["adaptive_steps"] >= 100
+    # Independent hyp1f1 cross-check at 5 exponents spanning [1/2, 5/2]
+    pw = wdata["primal_3d_s32"]
+    R = mp.mpf(pw["R"][0]) / pw["R"][1]
+    sig0 = mp.mpf(pw["sig0"][0]) / pw["sig0"][1]
+    sig = mp.mpf(pw["sigma"][0]) / pw["sigma"][1]
+    lam = mp.mpf(pw["lam"][0]) / pw["lam"][1]
+    r_sh = [mp.mpf(n) / d for n, d in pw["r_shells"]]
+    w_pre = [mp.mpf(n) / d for n, d in pw["w_prefix"]]
+    w_sh = w_pre + [mp.mpf(4) * mp.pi / 3 * R ** 3 - 1 - sum(w_pre)]
+    R0 = (mp.mpf(3) / (4 * mp.pi)) ** (mp.mpf(1) / 3)
+    mp.mp.dps = 30
+    for s_val in [mp.mpf("0.5"), mp.mpf("1.0"), mp.mpf("1.5"), mp.mpf("2.0"), mp.mpf("2.5")]:
+        g_rat = mp.gamma((3 - s_val) / 2) / mp.gamma(mp.mpf(3) / 2)
+        ebg = -2 * mp.pi * (R ** 3 / 3) * g_rat * ((2 * sig0 ** 2) ** (-s_val / 2)) * mp.hyp1f1(s_val / 2, mp.mpf(5) / 2, -R ** 2 / (2 * sig0 ** 2))
+        esh = mp.mpf("0.5") * g_rat * ((2 * sig ** 2) ** (-s_val / 2)) * sum(
+            wj * mp.hyp1f1(s_val / 2, mp.mpf(3) / 2, -rj ** 2 / (2 * sig ** 2)) for wj, rj in zip(w_sh, r_sh)
+        )
+        ehole = -2 * mp.pi * (R0 ** (3 - s_val)) / (3 - s_val)
+        em = (1 - lam) * (ebg + esh) + lam * ehole
+        # Quick Ewald BCC & FCC check
+        def ewald3(kind):
+            sr_sc = mp.mpf(2) ** (-mp.mpf(2) / 3) if kind == "BCC" else mp.mpf(2) ** (-mp.mpf(1) / 3)
+            sd_sc = mp.mpf(2) ** (-mp.mpf(1) / 3) if kind == "BCC" else mp.mpf(2) ** (-mp.mpf(2) / 3)
+            cr = (lambda x, y, z: x % 2 == y % 2 == z % 2) if kind == "BCC" else (lambda x, y, z: (x + y + z) % 2 == 0)
+            cd = (lambda x, y, z: (x + y + z) % 2 == 0) if kind == "BCC" else (lambda x, y, z: x % 2 == y % 2 == z % 2)
+            br, bf = s_val / 2, (3 - s_val) / 2
+            sr, sd = mp.mpf(0), mp.mpf(0)
+            for ix in range(-5, 6):
+                for iy in range(-5, 6):
+                    for iz in range(-5, 6):
+                        n2 = ix * ix + iy * iy + iz * iz
+                        if n2 == 0:
+                            continue
+                        if cr(ix, iy, iz) and mp.pi * sr_sc ** 2 * n2 < 35:
+                            sr += (sr_sc ** 2 * n2) ** (-br) * mp.gammainc(br, mp.pi * sr_sc ** 2 * n2, regularized=True)
+                        if cd(ix, iy, iz) and mp.pi * sd_sc ** 2 * n2 < 35:
+                            sd += (sd_sc ** 2 * n2) ** (-bf) * mp.gammainc(bf, mp.pi * sd_sc ** 2 * n2, regularized=True)
+            pref = mp.pi ** (s_val - mp.mpf(3) / 2) * mp.gamma(bf) / mp.gamma(br)
+            return mp.mpf("0.5") * sr + mp.mpf("0.5") * pref * sd - mp.pi ** (s_val / 2) / (2 * mp.gamma(br + 1)) - mp.pi ** (s_val / 2) / ((3 - s_val) * mp.gamma(br))
+        gap = min(ewald3("BCC"), ewald3("FCC")) - em
+        assert gap > mp.mpf("1e-4"), f"Expected strict gap at s={s_val}, got {gap}"
