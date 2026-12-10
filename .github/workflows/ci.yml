@@ -1,0 +1,36 @@
+name: Verify Riesz Self-Dual Spectral Duality
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install mpmath sympy numpy scipy pytest
+
+      - name: Install Lean 4.36.0 via elan
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+
+      - name: Strict Lean 4.36.0 check (-DwarningAsError=true)
+        run: |
+          lean --version
+          lean -DwarningAsError=true RieszSelfDualSpectralDuality.lean
+
+      - name: Zero-float 60-digit certification (C01-C06)
+        run: python certify_cycle10.py
+
+      - name: Adversarial pytest suite (12/12)
+        run: pytest -v -W error test_cycle10.py
